@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: tasks-api
+  mvc:
+    problemdetails:
+      enabled: true
+server:
+  port: 8089
+  shutdown: graceful
+logging:
+  structured:
+    format:
+      console: ecs          # logs JSON, avec traceId et spanId
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+  otlp:
+    metrics:
+      export:
+        enabled: false      # les métriques sont lues par Prometheus
+app:
+  chaos:
+    enabled: ${CHAOS_ENABLED:true}
