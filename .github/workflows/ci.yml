@@ -14,3 +14,12 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: mvn -B verify
+  sast:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker run --rm -v "$PWD:/src" semgrep/semgrep semgrep scan --config p/java --text --output /src/semgrep.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rapport-sast
+          path: semgrep.txt
