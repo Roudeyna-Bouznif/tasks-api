@@ -23,3 +23,34 @@ jobs:
         with:
           name: rapport-sast
           path: semgrep.txt
+
+  deploy:
+    needs: [test, sast]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Construire l'image
+        run: docker build -t tasks-api:1.0 .
+      - name: Deployer dans kind
+        run: |
+          kind create cluster
+          kind load docker-image tasks-api:1.0
+          kubectl apply -f k8s/
+          kubectl rollout status deployment/tasks-api --timeout=180s
+      - name: Scan DAST avec ZAP
+        run: |
+          kubectl port-forward service/tasks-api 8080:8080 &
+          sleep 5
+          mkdir zap
+          chmod 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://localhost:8080/api/tasks -r zap.html -I
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rapport-dast
+          path: zap/zap.html
+      - name: Publier sur Docker Hub
+        if: github.event_name == 'push'
+        run: |
+          echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${{ secrets.DOCKERHUB_USERNAME }}" --password-stdin
+          docker tag tasks-api:1.0 ${{ secrets.DOCKERHUB_USERNAME }}/tasks-api:1.0
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/tasks-api:1.0
